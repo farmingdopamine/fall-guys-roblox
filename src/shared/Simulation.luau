@@ -66,6 +66,24 @@ local function step(state, dt, input, levelData, config)
 	Physics.moveCharacter(player, input, dt, levelData, config)
 	state.time += dt
 	updateProgress(state, levelData)
+	if player.jumped then
+		emit(state, "jump")
+	end
+	if player.dived then
+		emit(state, "dive")
+	end
+	if player.landed then
+		emit(state, "land", player.landed)
+	end
+	if
+		not player.grounded
+		and player.lastGroundY
+		and not player.fallingCued
+		and player.y < player.lastGroundY - 2.5
+	then
+		player.fallingCued = true
+		emit(state, "falling")
+	end
 	if player.hit then
 		emit(state, "hit", player.hit)
 	end
@@ -113,8 +131,10 @@ function Simulation.update(state, dt, input, levelData, config)
 	elseif pausePressed then
 		if state.status == "playing" then
 			state.status = "paused"
+			emit(state, "pause")
 		elseif state.status == "paused" then
 			state.status = "playing"
+			emit(state, "resume")
 		end
 	end
 

@@ -7,16 +7,18 @@ Audio.__index = Audio
 -- Supply approved Roblox audio asset IDs here when the project has uploaded audio.
 -- Keeping IDs in one table makes it easy to swap cues without changing gameplay.
 local SOUND_IDS = {
-	music = "",
-	jump = "",
-	dive = "",
-	hit = "",
-	checkpoint = "",
-	finish = "",
-	fall = "",
-	restart = "",
-	pause = "",
-	resume = "",
+	music = "rbxasset://sounds/electronicpingshort.wav",
+	jump = "rbxasset://sounds/action_jump.mp3",
+	dive = "rbxasset://sounds/action_jump.mp3",
+	land = "rbxasset://sounds/uuhhh.mp3",
+	hit = "rbxasset://sounds/uuhhh.mp3",
+	checkpoint = "rbxasset://sounds/electronicpingshort.wav",
+	finish = "rbxasset://sounds/victory.wav",
+	fall = "rbxasset://sounds/uuhhh.mp3",
+	wipeout = "rbxasset://sounds/victory.wav",
+	restart = "rbxasset://sounds/button.wav",
+	pause = "rbxasset://sounds/button.wav",
+	resume = "rbxasset://sounds/button.wav",
 }
 
 local CUE_SETTINGS = {
@@ -26,6 +28,8 @@ local CUE_SETTINGS = {
 	checkpoint = { volume = 0.48, speed = 1.12 },
 	finish = { volume = 0.58, speed = 1 },
 	fall = { volume = 0.42, speed = 0.84 },
+	land = { volume = 0.4, speed = 0.9 },
+	wipeout = { volume = 0.55, speed = 0.85 },
 	restart = { volume = 0.32, speed = 1 },
 	pause = { volume = 0.24, speed = 0.94 },
 	resume = { volume = 0.24, speed = 1.08 },

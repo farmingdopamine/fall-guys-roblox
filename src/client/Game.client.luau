@@ -24,9 +24,6 @@ EntityView.init(world)
 local audio = Audio.new()
 local input = Input.new()
 local hud
-local previousStatus = state.status
-local jumpWasHeld = false
-local diveWasHeld = false
 local pendingRestart = false
 local pendingPause = false
 local alive = true
@@ -68,14 +65,6 @@ RunService:BindToRenderStep("FallGuysClient", Enum.RenderPriority.Camera.Value +
 	frameInput.restart = frameInput.restart or pendingRestart
 	frameInput.pause = frameInput.pause or pendingPause
 	pendingRestart, pendingPause = false, false
-	if frameInput.jump and not jumpWasHeld then
-		audio:play("jump")
-	end
-	if frameInput.dive and not diveWasHeld then
-		audio:play("dive")
-	end
-	jumpWasHeld = frameInput.jump
-	diveWasHeld = frameInput.dive
 	Simulation.update(state, math.min(dt, Config.Physics.MaxDelta or dt), frameInput, level, Config)
 	local character = state.player
 	if character then
@@ -89,24 +78,30 @@ RunService:BindToRenderStep("FallGuysClient", Enum.RenderPriority.Camera.Value +
 	hud:update(state, level, frameDt)
 
 	for _, event in ipairs(state.events or {}) do
-		if event.kind == "dead" then
+		local kind = event.kind
+		if kind == "jump" then
+			audio:play("jump")
+		elseif kind == "dive" then
+			audio:play("dive")
+		elseif kind == "land" then
+			audio:play("land")
+		elseif kind == "falling" then
 			audio:play("fall")
-		elseif event.kind == "won" then
+		elseif kind == "dead" then
+			audio:play("wipeout")
+		elseif kind == "won" then
 			audio:play("finish")
-		elseif event.kind == "checkpoint" then
+		elseif kind == "checkpoint" then
 			audio:play("checkpoint")
-		elseif event.kind == "restart" or event.kind == "respawn" then
+		elseif kind == "restart" or kind == "respawn" then
 			audio:play("restart")
-		elseif event.kind == "hit" then
-			audio:play("hit")
-		end
-	end
-	if state.status ~= previousStatus then
-		if state.status == "paused" then
+		elseif kind == "hit" then
+			audio:play("hit", event.object)
+		elseif kind == "pause" then
 			audio:play("pause")
-		elseif state.status == "playing" and previousStatus == "paused" then
+		elseif kind == "resume" then
 			audio:play("resume")
 		end
-		previousStatus = state.status
 	end
+	audio:setState(state.status)
 end)

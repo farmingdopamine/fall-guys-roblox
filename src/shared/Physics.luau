@@ -145,6 +145,11 @@ function Physics.respawn(character, position)
 	character.grounded = false
 	character.ground = nil
 	character.hit = nil
+	character.jumped = nil
+	character.dived = nil
+	character.landed = nil
+	character.fallingCued = false
+	character.lastGroundY = position.y - (character.radius or 0)
 	character.diving = false
 	character.fallen = false
 	character.stunTime = 0
@@ -185,6 +190,7 @@ local function readInput(character, input, dt, tuning)
 		character.grounded = false
 		character.coyoteTime = 0
 		character.jumpBufferTime = 0
+		character.jumped = true
 	end
 	if divePressed then
 		if character.grounded then
@@ -195,6 +201,7 @@ local function readInput(character, input, dt, tuning)
 		character.diving = true
 		character.grounded = false
 		character.coyoteTime = 0
+		character.dived = true
 	end
 	return x, z
 end
@@ -238,9 +245,16 @@ local function resolveVertical(character, previousY, radius, platforms)
 	character.grounded = landing ~= nil
 	character.ground = landing
 	if landing then
+		local impactSpeed = -character.vy
+		local wasDiving = character.diving
 		character.y = landingTop + radius
 		character.vy = 0
 		character.coyoteTime = COYOTE_TIME
+		character.lastGroundY = landingTop
+		character.fallingCued = false
+		if impactSpeed > 2 then
+			character.landed = { speed = impactSpeed, diving = wasDiving }
+		end
 		if character.diving then
 			character.diving = false
 			character.recoveryTime = DIVE_RECOVERY_TIME
@@ -327,6 +341,9 @@ function Physics.moveCharacter(character, input, dt, level, config)
 	local radius = character.radius or tuning.CharacterRadius
 	character.radius = radius
 	character.hit = nil
+	character.jumped = nil
+	character.dived = nil
+	character.landed = nil
 
 	local moveX, moveZ = readInput(character, input or {}, dt, tuning)
 	if dt == 0 then
