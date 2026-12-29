@@ -16,7 +16,9 @@ local HudView = require(client:WaitForChild("HudView"))
 local Input = require(client:WaitForChild("Input"))
 local Audio = require(client:WaitForChild("Audio"))
 
-local level = if type(LevelData) == "table" and #LevelData > 0 then LevelData[1] else LevelData
+local courses = if type(LevelData) == "table" and #LevelData > 0 then LevelData else { LevelData }
+local courseIndex = 1
+local level = courses[courseIndex]
 
 local state = Simulation.createState(level, Config)
 local world = WorldView.init(level, Config)
@@ -36,6 +38,14 @@ hud = HudView.new(player:WaitForChild("PlayerGui"), {
 		pendingPause = true
 	end,
 })
+
+local function loadCourse(index)
+	courseIndex = ((index - 1) % #courses) + 1
+	level = courses[courseIndex]
+	state = Simulation.createState(level, Config)
+	world = WorldView.init(level, Config)
+	EntityView.init(world)
+end
 
 local function destroy()
 	if not alive then
@@ -65,7 +75,7 @@ RunService:BindToRenderStep("FallGuysClient", Enum.RenderPriority.Camera.Value +
 	frameInput.restart = frameInput.restart or pendingRestart
 	frameInput.pause = frameInput.pause or pendingPause
 	pendingRestart, pendingPause = false, false
-	Simulation.update(state, math.min(dt, Config.Physics.MaxDelta or dt), frameInput, level, Config)
+	Simulation.update(state, dt, frameInput, level, Config)
 	local character = state.player
 	if character then
 		character.position = Vector3.new(character.x or 0, character.y or 0, character.z or 0)
@@ -91,6 +101,11 @@ RunService:BindToRenderStep("FallGuysClient", Enum.RenderPriority.Camera.Value +
 			audio:play("wipeout")
 		elseif kind == "won" then
 			audio:play("finish")
+			task.delay(2, function()
+				if alive then
+					loadCourse(courseIndex + 1)
+				end
+			end)
 		elseif kind == "checkpoint" then
 			audio:play("checkpoint")
 		elseif kind == "restart" or kind == "respawn" then

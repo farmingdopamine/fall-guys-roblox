@@ -121,7 +121,16 @@ function Simulation.update(state, dt, input, levelData, config)
 
 	local wasPlaying = state.status == "playing"
 	if restartPressed then
-		if state.status == "dead" then
+		if
+			state.status == "dead"
+			or (
+				state.status == "playing"
+				and (
+					state.player.fallen
+					or (state.player.lastGroundY and state.player.y < state.player.lastGroundY - 2.5)
+				)
+			)
+		then
 			respawn(state, levelData)
 		else
 			restart(state, levelData, config)

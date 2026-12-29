@@ -218,12 +218,15 @@ function HudView.new(playerGui, callbacks)
 end
 
 function HudView:update(state, level, dt)
-	self.elapsed += dt or 0
+	if (state.status or "playing") == "playing" then
+		self.elapsed += dt or 0
+	end
 	local progress = getProgress(state, level)
 	self.progressText.Text = ("%d%% COMPLETE"):format(math.floor(progress * 100 + 0.5))
 	self.progressFill.Size = UDim2.fromScale(progress, 1)
 	local checkpoint = tonumber(state.checkpoint) or 0
-	self.checkpointText.Text = ("CHECKPOINT %02d"):format(math.max(1, checkpoint))
+	local checkpointTotal = level and level.checkpoints and #level.checkpoints or 0
+	self.checkpointText.Text = ("CHECKPOINT %d/%d"):format(checkpoint, checkpointTotal)
 
 	local status = state.status or "playing"
 	self.overlay.Visible = status ~= "playing"
@@ -241,9 +244,10 @@ function HudView:update(state, level, dt)
 	elseif status == "won" then
 		self.overlayEyebrow.Text = "YOU MADE IT!"
 		self.overlayTitle.Text = "CROWNED!"
+		local finishTime = state.time or self.elapsed
 		self.overlayBody.Text = ("Finish time  %02d:%02d"):format(
-			math.floor(self.elapsed / 60),
-			math.floor(self.elapsed % 60)
+			math.floor(finishTime / 60),
+			math.floor(finishTime % 60)
 		)
 		self.actionButton.Text = "RACE AGAIN"
 	end

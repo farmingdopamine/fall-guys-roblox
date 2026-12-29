@@ -97,7 +97,7 @@ local function course(info)
 			amplitude = options.amplitude,
 			period = options.period,
 			phase = options.phase or 0,
-			knockback = options.knockback or 14,
+			knockback = options.knockback or 10,
 			color = options.color or HAZARD,
 		})
 	end

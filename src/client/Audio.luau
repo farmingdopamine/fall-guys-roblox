@@ -79,6 +79,22 @@ function Audio:play(name)
 	end
 end
 
+function Audio:setState(status)
+	local music = self.sounds.music
+	if not music then
+		return
+	end
+	local volume = 0.16
+	if status == "paused" then
+		volume = 0.06
+	elseif status == "dead" then
+		volume = 0.08
+	elseif status == "won" then
+		volume = 0.04
+	end
+	music.Volume = volume
+end
+
 function Audio:destroy()
 	if self.destroyed then
 		return
