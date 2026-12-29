@@ -352,6 +352,20 @@ function WorldView.update(state, dt)
 		local x, y, z = Physics.getMoverPosition(mover.data, clock)
 		mover.part.Position = Vector3.new(x, y, z)
 	end
+	for _, event in ipairs(state and state.events or {}) do
+		local source = event.object or player
+		if type(source) == "table" then
+			local tint = COLORS[4]
+			if event.kind == "hit" then
+				tint = color(source.color, color(config and config.Colors and config.Colors.Hazard, COLORS[2]))
+			elseif event.kind == "checkpoint" then
+				tint = color(config and config.Colors and config.Colors.Checkpoint, COLORS[3])
+			elseif event.kind == "won" then
+				tint = color(config and config.Colors and config.Colors.Finish, COLORS[4])
+			end
+			WorldView.emit(Vector3.new(source.x or 0, source.y or 0, source.z or 0), tint)
+		end
+	end
 	for index = #activeEffects, 1, -1 do
 		local effect = activeEffects[index]
 		effect.age += dt

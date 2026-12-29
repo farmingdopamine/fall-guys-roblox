@@ -22,9 +22,12 @@ local function emit(state, kind, object)
 end
 
 function Simulation.createState(levelData, config)
+	local player = Physics.createCharacter(levelData, config)
+	-- Spawn points are standing positions, so a first-frame dive is a ground dive.
+	player.grounded = true
 	return {
 		status = "playing",
-		player = Physics.createCharacter(levelData, config),
+		player = player,
 		checkpoint = 0,
 		progress = 0,
 		time = 0,
@@ -52,6 +55,7 @@ end
 local function respawn(state, levelData)
 	local checkpoint = levelData.checkpoints[state.checkpoint]
 	Physics.respawn(state.player, if checkpoint then checkpoint.respawn else levelData.spawn)
+	state.player.grounded = true
 	state.status = "playing"
 	updateProgress(state, levelData)
 	emit(state, "respawn", checkpoint)

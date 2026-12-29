@@ -136,6 +136,18 @@ function tests.movement()
 	assert(state.player.z < -9 and state.player.z > -10, "One second should cover almost MoveSpeed studs")
 end
 
+function tests.progressStaysInRange()
+	local course = flatCourse()
+	local state = start(course)
+	moveTo(state, { x = 0, y = RADIUS, z = 5 })
+	update(state, course, {})
+	equal(state.progress, 0)
+	moveTo(state, { x = 0, y = RADIUS, z = -65 })
+	update(state, course, {})
+	equal(state.status, "playing")
+	equal(state.progress, 1)
+end
+
 function tests.jumpFiresOncePerPress()
 	local course = flatCourse()
 	local state = start(course)
@@ -166,6 +178,22 @@ function tests.diveFiresOncePerPress()
 		update(state, course, { dive = true })
 		assert(not state.player.diving, "Holding dive should not dive again")
 	end
+end
+
+function tests.firstFrameDivesLeaveTheGround()
+	local course = flatCourse()
+	local function assertDives(state)
+		update(state, course, { dive = true })
+		assert(state.player.diving and state.player.vy > 0, "A dive from a spawn point should hop")
+	end
+	local state = Simulation.createState(course, Config)
+	assertDives(state)
+	update(state, course, { restart = true })
+	assertDives(state)
+	drop(state, course)
+	update(state, course, { restart = true })
+	equal(state.attempts, 2)
+	assertDives(state)
 end
 
 function tests.longFramesMatchSubsteps()
@@ -265,7 +293,9 @@ function tests.deadPlayersReturnToTheirCheckpoint()
 
 	moveTo(state, course.checkpoints[2].respawn)
 	update(state, course, {})
+	state.player.z = -50
 	drop(state, course)
+	near(state.progress, 50 / 60)
 	local time, clock = state.time, state.player.time
 	update(state, course, { restart = true, jump = true })
 	equal(state.status, "playing")
@@ -277,7 +307,9 @@ function tests.deadPlayersReturnToTheirCheckpoint()
 	equal(state.player.time, clock)
 	equal(state.deaths, 2)
 	equal(state.attempts, 1)
-	assert(hasEvent(state, "respawn"), "Returning should report a respawn")
+	equal(#state.events, 1)
+	equal(state.events[1].kind, "respawn")
+	equal(state.events[1].object, course.checkpoints[2])
 
 	for _ = 1, 30 do
 		update(state, course, { restart = true, jump = true })
@@ -310,6 +342,25 @@ function tests.restartStartsANewRun()
 	end
 end
 
+function tests.buttonsHeldThroughRestart()
+	local course = flatCourse()
+	local state = start(course)
+	update(state, course, { restart = true, pause = true, jump = true, dive = true })
+	equal(state.status, "playing")
+	for _ = 1, 30 do
+		update(state, course, { pause = true, jump = true, dive = true })
+		equal(state.status, "playing")
+		assert(state.player.grounded and not state.player.diving, "Buttons held through a restart should not act")
+	end
+
+	update(state, course, {})
+	update(state, course, { pause = true })
+	equal(state.status, "paused")
+	update(state, course, { pause = true, restart = true })
+	update(state, course, { pause = true })
+	equal(state.status, "playing")
+end
+
 function tests.pause()
 	local course = flatCourse()
 	local state = start(course)
@@ -321,14 +372,14 @@ function tests.pause()
 	equal(state.status, "paused")
 	update(state, course, { moveX = 0, moveZ = -1, pause = true }, 1)
 	equal(state.status, "paused")
-	update(state, course, { moveX = 0, moveZ = -1, jump = true })
+	update(state, course, { moveX = 0, moveZ = -1, jump = true, dive = true })
 	equal(state.player.z, z)
 	equal(state.player.time, time)
 	equal(state.time, time)
-	update(state, course, { moveX = 0, moveZ = -1, jump = true, pause = true })
+	update(state, course, { moveX = 0, moveZ = -1, jump = true, dive = true, pause = true })
 	equal(state.status, "playing")
 	assert(state.player.z < z, "Resuming should continue the run")
-	assert(state.player.grounded, "A button pressed while paused should not act on resume")
+	assert(state.player.grounded and not state.player.diving, "Buttons pressed while paused should not act on resume")
 end
 
 function tests.winFreezesTheRun()
