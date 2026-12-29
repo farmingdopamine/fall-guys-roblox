@@ -14,13 +14,13 @@ local Physics = {}
 local GROUND_ACCELERATION = 90
 local AIR_ACCELERATION = 45
 local STUN_DRAG = 8
-local SLIDE_FRICTION = 40
+local SLIDE_FRICTION = 60
 local TERMINAL_SPEED = 60
 local STEP_HEIGHT = 0.35
 local COYOTE_TIME = 0.1
 local JUMP_BUFFER_TIME = 0.1
 local DIVE_HOP = 6
-local DIVE_RECOVERY_TIME = 0.6
+local DIVE_RECOVERY_TIME = 0.8
 local KNOCK_LIFT = 7
 local KNOCK_STUN_TIME = 0.45
 local KNOCK_IMMUNITY_TIME = 0.7
@@ -159,10 +159,11 @@ function Physics.createCharacter(level, config)
 	return Physics.respawn({ radius = config.Physics.CharacterRadius, time = 0 }, level.spawn)
 end
 
-local function readInput(character, input, tuning)
+local function readInput(character, input, dt, tuning)
 	local jump, dive = input.jump == true, input.dive == true
 	if jump and not character.jumpHeld then
-		character.jumpBufferTime = JUMP_BUFFER_TIME
+		-- This step also counts down, so add it back to keep the full window.
+		character.jumpBufferTime = JUMP_BUFFER_TIME + dt
 	end
 	local divePressed = dive and not character.diveHeld
 	character.jumpHeld, character.diveHeld = jump, dive
@@ -225,12 +226,11 @@ local function resolveVertical(character, previousY, radius, platforms)
 		local _, _, distance = offsetFromRectangle(character.x, character.z, platform.x, platform.z, size.x, size.z)
 		if distance < radius then
 			local top, underside = platform.y + size.y / 2, platform.y - size.y / 2
-			if character.vy <= 0 then
-				if bottom <= top and previousBottom >= top - STEP_HEIGHT and top > landingTop then
-					landing, landingTop = platform, top
-				end
-			elseif previousHead <= underside + EPSILON and head > underside then
+			-- Near its peak a character can rise into a ceiling yet end the step falling.
+			if previousHead <= underside + EPSILON and head > underside then
 				ceiling = math.min(ceiling, underside)
+			elseif character.vy <= 0 and bottom <= top and previousBottom >= top - STEP_HEIGHT and top > landingTop then
+				landing, landingTop = platform, top
 			end
 		end
 	end
@@ -247,7 +247,7 @@ local function resolveVertical(character, previousY, radius, platforms)
 		end
 	elseif ceiling < math.huge then
 		character.y = ceiling - radius
-		character.vy = 0
+		character.vy = math.min(character.vy, 0)
 	end
 end
 
@@ -328,7 +328,7 @@ function Physics.moveCharacter(character, input, dt, level, config)
 	character.radius = radius
 	character.hit = nil
 
-	local moveX, moveZ = readInput(character, input or {}, tuning)
+	local moveX, moveZ = readInput(character, input or {}, dt, tuning)
 	if dt == 0 then
 		return character
 	end

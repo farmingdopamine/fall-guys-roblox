@@ -120,7 +120,7 @@ function tests.jumpBufferAndCoyoteTime()
 end
 
 function tests.diveCommitsThenRecovers()
-	local level = flatLevel()
+	local level = flatLevel({ platforms = { platform(0, 0, 0, 2000, 2000) } })
 	local character = standing(level)
 	Physics.moveCharacter(character, { dive = true }, STEP, level, Config)
 	assert(character.diving and not character.grounded, "Dive should launch from the ground")
@@ -134,7 +134,7 @@ function tests.diveCommitsThenRecovers()
 	assert(character.recoveryTime > 0, "Landing a dive should start recovery")
 	run(character, { jump = true, dive = true }, 0.4, level)
 	assert(character.grounded and not character.diving, "Recovery should block jumping and diving")
-	run(character, FORWARD, 0.5, level)
+	run(character, FORWARD, 0.6, level)
 	near(character.vz, -Config.Physics.MoveSpeed)
 
 	-- Chaining ground dives must not beat running.
@@ -144,6 +144,59 @@ function tests.diveCommitsThenRecovers()
 		Physics.moveCharacter(diver, { moveZ = -1, dive = index % 2 == 0 }, STEP, level, Config)
 	end
 	assert(runner.z < diver.z, "Dive spam should be slower than running")
+
+	-- Nor may jump-dives on their best timing. A minute outweighs any lead mid-dive.
+	for _, rate in ipairs({ 20, 60, 144 }) do
+		runner, diver = standing(level), standing(level)
+		run(runner, FORWARD, 60, level, 1 / rate)
+		for _ = 1, 60 * rate do
+			local ready = diver.grounded and diver.recoveryTime <= 0 and not diver.jumpHeld
+			Physics.moveCharacter(diver, { moveZ = -1, jump = ready, dive = ready }, 1 / rate, level, Config)
+		end
+		assert(runner.z < diver.z, "Jump-dive chains should be slower than running")
+	end
+end
+
+function tests.noMidairExtras()
+	local level = flatLevel()
+	local character = standing(level)
+	local highest = 0
+	for index = 1, 60 do
+		-- Tap twice, three steps apart, while coyote time could still be open.
+		Physics.moveCharacter(character, { jump = index == 1 or index == 4 }, STEP, level, Config)
+		highest = math.max(highest, character.y - RADIUS)
+	end
+	near(highest, 3.0625, 0.01)
+
+	character = standing(level)
+	Physics.moveCharacter(character, { moveZ = -1, jump = true, dive = true }, STEP, level, Config)
+	Physics.moveCharacter(character, { moveZ = 1 }, STEP, level, Config)
+	Physics.moveCharacter(character, { moveZ = 1, dive = true }, STEP, level, Config)
+	near(character.vz, -Config.Physics.DiveSpeed)
+end
+
+function tests.jumpBufferWindow()
+	local level = flatLevel()
+	for _, rate in ipairs({ 20, 30, 60, 240 }) do
+		-- Returns whether a tap `early` steps before touchdown still jumps.
+		local function tap(early)
+			local character = standing(level)
+			local landing = 0
+			local probe = table.clone(character)
+			Physics.moveCharacter(probe, { jump = true }, 1 / rate, level, Config)
+			repeat
+				landing += 1
+				Physics.moveCharacter(probe, {}, 1 / rate, level, Config)
+			until probe.grounded
+			Physics.moveCharacter(character, { jump = true }, 1 / rate, level, Config)
+			for index = 1, landing + 2 do
+				Physics.moveCharacter(character, { jump = index == landing - early + 1 }, 1 / rate, level, Config)
+			end
+			return character.vy > 0
+		end
+		assert(tap(math.round(0.1 * rate)), "The full buffer should work at every rate")
+		assert(not tap(math.ceil(0.15 * rate) + 1), "The buffer should expire")
+	end
 end
 
 function tests.platformsAreSolid()
@@ -173,6 +226,19 @@ function tests.platformsAreSolid()
 		highest = math.max(highest, jumper.y)
 	end
 	near(highest, 2.5 - RADIUS)
+
+	-- A ceiling met at the very peak must stop the jump, not shove it sideways.
+	for _, rate in ipairs({ 20, 25, 60 }) do
+		for offset = 0, 30 do
+			local low = flatLevel()
+			table.insert(low.platforms, platform(0, 6.3 + offset / 100, 0, 8, 8))
+			local peak = standing(low)
+			for _ = 1, rate do
+				Physics.moveCharacter(peak, { jump = true }, 1 / rate, low, Config)
+				assert(peak.x == 0 and peak.z == 0, "A ceiling should not push sideways")
+			end
+		end
+	end
 
 	local faller = Physics.createCharacter(level, Config)
 	faller.y, faller.vy = 30, -60
@@ -222,6 +288,32 @@ function tests.spinnerKnocks()
 	assert(#Physics.checkCollisions(character, { spinner }) == 0, "Clearing the arm should be safe")
 	character.x, character.y = 6 + 0.5 + RADIUS + 0.01, RADIUS
 	assert(#Physics.checkCollisions(character, { spinner }) == 0, "Standing beyond the arm should be safe")
+	character.x = -4
+	assert(#Physics.checkCollisions(character, { spinner }) == 1, "Every arm should collide")
+	Physics.moveCharacter(character, {}, STEP, level, Config)
+	assert(character.hit == spinner, "Every arm should knock")
+
+	Physics.respawn(character, level.spawn)
+	assert(character.stunTime == 0 and character.immuneTime == 0, "Respawn should clear a knock")
+	Physics.moveCharacter(character, FORWARD, STEP, level, Config)
+	assert(character.vz < 0, "Respawn should restore control")
+
+	-- Pin the character inside an arm to measure how soon it can be hit again.
+	spinner.speed = 0
+	character = Physics.createCharacter(level, Config)
+	local firstHit, secondHit
+	for _ = 1, 120 do
+		character.x, character.y, character.z = 3, RADIUS, 0.5
+		Physics.moveCharacter(character, {}, STEP, level, Config)
+		if character.hit then
+			if firstHit then
+				secondHit = secondHit or character.time
+			else
+				firstHit = character.time
+			end
+		end
+	end
+	near(secondHit - firstHit, 0.7, 2 * STEP)
 end
 
 function tests.moverKnocks()
@@ -243,6 +335,16 @@ function tests.moverKnocks()
 	near(z, 0)
 	x = Physics.getMoverPosition(mover, 5)
 	near(x, 5)
+
+	local stomper = table.clone(mover)
+	stomper.axis, stomper.phase, stomper.amplitude = { x = 0, y = 1, z = 0 }, math.pi, 3
+	x, y = Physics.getMoverPosition(stomper, 1)
+	near(x, 0)
+	near(y, -1.4)
+	local watcher = { x = 5, y = RADIUS, z = 0, radius = RADIUS, time = 1 }
+	assert(#Physics.checkCollisions(watcher, { mover }) == 1, "Events should use the current mover position")
+	watcher.x = 0
+	assert(#Physics.checkCollisions(watcher, { mover }) == 0, "Events should not use the mover's center")
 
 	local level = flatLevel({ movers = { mover }, spawn = { x = 4, y = RADIUS, z = 0 } })
 	local character = Physics.createCharacter(level, Config)
@@ -358,6 +460,30 @@ function tests.courseData()
 				math.sqrt(gapX ^ 2 + gapZ ^ 2) <= physics.MoveSpeed * airtime * 0.85,
 				string.format("Jump to %s is too far", to.id)
 			)
+		end
+
+		-- Hazards reach both platform edges, so no lane is permanently safe.
+		local function platformUnder(object)
+			for _, candidate in ipairs(level.platforms) do
+				if math.abs(object.z - candidate.z) < candidate.size.z / 2 then
+					return candidate
+				end
+			end
+			error(object.id .. " is not above a platform")
+		end
+		for _, spinner in ipairs(level.spinners) do
+			local under = platformUnder(spinner)
+			local reach = spinner.radius + spinner.thickness / 2
+			assert(reach - math.abs(spinner.x - under.x) >= under.size.x / 2, spinner.id .. " leaves a safe lane")
+			assert(spinner.radius + 1 < under.size.z / 2, spinner.id .. " covers its landing area")
+		end
+		for _, mover in ipairs(level.movers) do
+			local under = platformUnder(mover)
+			local reach = mover.size.x / 2 + math.abs(mover.axis.x) * mover.amplitude
+			assert(reach - math.abs(mover.x - under.x) >= under.size.x / 2, mover.id .. " leaves a safe lane")
+		end
+		for _, checkpoint in ipairs(level.checkpoints) do
+			assert(checkpoint.size.x >= platformUnder(checkpoint).size.x + 6, "Checkpoints should overhang")
 		end
 
 		-- Nothing may cross a whole character and obstacle in one maximum step.

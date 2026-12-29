@@ -8,7 +8,7 @@
 | Jelly Jamboree | `jelly-jamboree` | Medium | 194 | 12 | 2 | 5 | 2 |
 | Whirligig Summit | `whirligig-summit` | Hard | 236 | 15 | 4 | 5 | 3 |
 
-Gumdrop Gallop has short gaps, one slow spinner, and wide lanes around its sliding blocks. Jelly Jamboree adds a three-arm spinner and vertical stompers. Whirligig Summit narrows the platforms, stacks two counter-rotating spinners, and shortens every timing window.
+Gumdrop Gallop has short gaps, one slow spinner, and two slow sliding blocks. Jelly Jamboree adds a three-arm spinner and vertical stompers. Whirligig Summit narrows the platforms, stacks two counter-rotating spinners, and shortens every timing window.
 
 ## Coordinates
 
@@ -66,7 +66,7 @@ Create a character with `Physics.createCharacter(level, config)` and return it t
 
 ## Feel
 
-At the current tuning, a jump rises 3.06 studs and lasts 0.875 seconds, which covers 8.75 studs at full speed. Jumps are accepted 0.1 seconds before landing and 0.1 seconds after leaving an edge. A dive commits to one direction at dive speed and ends in a 0.6 second recovery, so it extends a jump but is slower than running along the ground. A knock removes control for 0.45 seconds and blocks further knocks for 0.7.
+At the current tuning, a jump rises 3.06 studs and lasts 0.875 seconds, which covers 8.75 studs at full speed. Jumps are accepted 0.1 seconds before landing and 0.1 seconds after leaving an edge. A dive commits to one direction at dive speed and ends in a 0.8 second recovery. It extends a single jump, but chained dives are slower than running. A knock removes control for 0.45 seconds and blocks further knocks for 0.7.
 
 ## Editing a course
 
@@ -76,4 +76,6 @@ Each course is a list of builder calls in `src/shared/LevelData.luau`:
 - `add.spinner(...)` and `add.mover(...)` place an obstacle on the latest platform. `along` moves it toward the finish.
 - `add.checkpoint()` and `add.finish()` place triggers across the center of the latest platform.
 
-Give each checkpoint a platform without obstacles. Run `lune run tests/physics.luau` after an edit. It checks that spawns are safe, that each gap leaves 15% of the running jump in reserve, and that no obstacle can pass through a character in one step. A planning bot then has to finish every course at 60 and 30 updates per second, and its 60 Hz run must replay exactly.
+Checkpoint triggers extend 3 studs past each side of the platform so that a drifting jump still counts.
+
+Give each checkpoint a platform without obstacles. Keep spinner arms and sideways movers reaching past both platform edges, or players can walk around them. Run `lune run tests/physics.luau` after an edit. It checks that spawns are safe, that hazards cover the full platform width, that each gap leaves 15% of the running jump in reserve, and that no obstacle can pass through a character in one step. A planning bot then has to finish every course at 60 and 30 updates per second, and its 60 Hz run must replay exactly.

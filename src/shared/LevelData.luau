@@ -5,6 +5,8 @@ local Config = if script then require(script.Parent.Config) else require("./Conf
 
 local PLATFORM_HEIGHT = 2
 local TRIGGER_HEIGHT = 8
+-- Checkpoints overhang both sides so drifting jumps still count.
+local CHECKPOINT_OVERHANG = 3
 local KILL_DEPTH = 14
 
 local PINK = { 255, 122, 198 }
@@ -113,6 +115,7 @@ local function course(info)
 
 	function builder.checkpoint()
 		local checkpoint = add(level.checkpoints, "checkpoint", trigger("checkpoint", Config.Colors.Checkpoint))
+		checkpoint.size.x += 2 * CHECKPOINT_OVERHANG
 		checkpoint.index = #level.checkpoints
 		checkpoint.respawn = standAt(current.z)
 	end
@@ -144,7 +147,7 @@ return {
 			spawnHere()
 			add.platform(12, 14, { gap = 3 })
 			add.platform(10, 12, { gap = 3, rise = 1 })
-			add.platform(20, 20, { gap = 3 })
+			add.platform(20, 12, { gap = 3 })
 			add.spinner({ radius = 7.5, speed = 0.9 })
 			add.platform(8, 12, { gap = 3 })
 			add.checkpoint()
@@ -152,8 +155,8 @@ return {
 			add.platform(6, 6, { gap = 3, x = 3, rise = 0.5 })
 			add.platform(6, 6, { gap = 3, x = -3, rise = 0.5 })
 			add.platform(26, 14, { gap = 3 })
-			add.mover({ along = -5, size = { x = 4, y = 3, z = 2 }, amplitude = 4.5, period = 4.5 })
-			add.mover({ along = 6, size = { x = 4, y = 3, z = 2 }, amplitude = 4.5, period = 4.5, phase = math.pi })
+			add.mover({ along = -5, size = { x = 4, y = 3, z = 2 }, amplitude = 5, period = 4.5 })
+			add.mover({ along = 6, size = { x = 4, y = 3, z = 2 }, amplitude = 5, period = 4.5, phase = math.pi })
 			add.platform(14, 16, { gap = 3 })
 			add.finish()
 		end,
@@ -170,9 +173,9 @@ return {
 			spawnHere()
 			add.platform(8, 10, { gap = 4, x = -3 })
 			add.platform(8, 10, { gap = 4, x = 3, rise = 1 })
-			add.platform(18, 18, { gap = 4 })
+			add.platform(18, 11, { gap = 4 })
 			add.spinner({ radius = 7, speed = 1.3 })
-			add.platform(18, 18, { gap = 4 })
+			add.platform(18, 11, { gap = 4 })
 			add.spinner({ radius = 7, arms = 3, speed = -0.9, color = ORANGE })
 			add.platform(8, 12, { gap = 4 })
 			add.checkpoint()
@@ -211,7 +214,7 @@ return {
 			spawnHere()
 			add.platform(6, 6, { gap = 5, x = -3, rise = 1 })
 			add.platform(6, 6, { gap = 5, x = 2, rise = 1 })
-			add.platform(18, 18, { gap = 5, rise = 1 })
+			add.platform(18, 11, { gap = 5, rise = 1 })
 			add.spinner({ radius = 6.5, speed = 1.6 })
 			add.spinner({ radius = 6.5, speed = -0.8, lift = 3.2, height = 0.8, color = YELLOW })
 			add.platform(8, 10, { gap = 5 })
@@ -225,7 +228,7 @@ return {
 			add.platform(4, 4, { gap = 5, x = 3, rise = 1.5 })
 			add.platform(4, 4, { gap = 5, x = -1, rise = 1.5 })
 			add.platform(4, 4, { gap = 5, x = 3, rise = 1.5 })
-			add.platform(16, 16, { gap = 5 })
+			add.platform(16, 10, { gap = 5 })
 			add.spinner({ radius = 6, arms = 4, speed = 0.9 })
 			add.platform(8, 10, { gap = 5 })
 			add.checkpoint()
@@ -233,8 +236,8 @@ return {
 			local up = { x = 0, y = 1, z = 0 }
 			add.mover({ along = -4, size = { x = 8, y = 2, z = 3 }, axis = up, amplitude = 3, period = 2.2 })
 			add.mover({ along = 5, size = { x = 3, y = 3, z = 2 }, amplitude = 3.2, period = 2.2, phase = math.pi / 2 })
-			add.platform(20, 18, { gap = 5, rise = 1 })
-			add.spinner({ along = -2, radius = 7, arms = 3, speed = -1.2, color = ORANGE })
+			add.platform(20, 11, { gap = 5, rise = 1 })
+			add.spinner({ radius = 7, arms = 3, speed = -1.2, color = ORANGE })
 			add.platform(14, 16, { gap = 5 })
 			add.finish()
 		end,
